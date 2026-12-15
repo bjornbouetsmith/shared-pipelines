@@ -316,7 +316,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/release-nuget.yml
     with:
-      solution: tests/fixtures/dotnet/Sample.sln
+      solution: Sample.sln
       working-directory: tests/fixtures/dotnet
       publish-github-packages: false
       publish-nuget-org: false
