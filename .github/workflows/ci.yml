@@ -305,3 +305,45 @@ jobs:
       upload-test-results: true
       artifact-name: dotnet-docker-ci-selftest
       test-args: '--filter FullyQualifiedName~CalculatorTests'
+
+  # End-to-end check of the build-only mode: both publish flags are false, so
+  # the reusable workflow must restore, build, test, pack and upload the
+  # artifact without touching any feed. The verify job downloads the artifact
+  # through the packages_artifact output.
+  release_nuget:
+    name: Reusable release-nuget workflow (build only)
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-nuget.yml
+    with:
+      solution: tests/fixtures/dotnet/Sample.sln
+      working-directory: tests/fixtures/dotnet
+      publish-github-packages: false
+      publish-nuget-org: false
+      upload-packages-artifact: true
+      artifact-name: release-nuget-selftest
+      test-args: '--filter FullyQualifiedName~CalculatorTests'
+
+  verify_release_nuget:
+    name: Verify release-nuget artifact
+    needs: release_nuget
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download the packages artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.release_nuget.outputs.packages_artifact }}
+          path: artifacts/packages
+
+      - name: Verify the artifact contains a package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t packages < <(find artifacts/packages -type f -name '*.nupkg' -print | sort)
+          if (( ${#packages[@]} == 0 )); then
+            echo "::error title=Empty artifact::release-nuget uploaded no .nupkg files."
+            exit 1
+          fi
+          echo "Uploaded ${#packages[@]} package(s):"
+          printf '  %s\n' "${packages[@]##*/}"

@@ -8,7 +8,7 @@ as they move their `@vX.Y.Z` reference.
 |---|---|
 | [`dotnet-ci-build.yml`](.github/workflows/dotnet-ci-build.yml) | restore → build → test, with optional SonarQube/SonarCloud analysis |
 | [`dotnet-docker-ci-build.yml`](.github/workflows/dotnet-docker-ci-build.yml) | restore → start Docker Compose services → build → wait for readiness → test → stop services |
-| [`release-nuget.yml`](.github/workflows/release-nuget.yml) | restore → build → test → pack → publish to GitHub Packages and/or nuget.org |
+| [`release-nuget.yml`](.github/workflows/release-nuget.yml) | restore → build → test → pack → publish to GitHub Packages and/or nuget.org (or upload the packages artifact only) |
 | [`increment-version.yml`](.github/workflows/increment-version.yml) | bump `<Version>`, build/test a release branch, open a release PR, then tag the merged version |
 
 ## Quick start
@@ -505,7 +505,10 @@ requirements are the same as [`dotnet-ci-build.yml`](#dotnet-ci-buildyml).
 
 Packs every packable project in the solution into `artifacts/packages` and pushes
 the `.nupkg` files. GitHub Packages is on by default and uses
-`github.repository_owner` as the feed owner; nuget.org is opt-in.
+`github.repository_owner` as the feed owner; nuget.org is opt-in. Setting both
+`publish-github-packages` and `publish-nuget-org` to `false` turns the workflow
+into a build-only pipeline: it restores, builds, tests, packs and uploads the
+packages artifact, and skips every publish step.
 
 > **nuget.org OIDC does not work from a reusable workflow.** nuget.org matches
 > the OIDC token's `job_workflow_ref` claim against the workflow file named in
@@ -531,12 +534,12 @@ jobs:
   build:
     permissions:
       contents: read
-      packages: write
     uses: bjornbouetsmith/shared-pipelines/.github/workflows/release-nuget.yml@v1.6.1
     with:
       solution: Source/MyApp.slnx
       allowed-actors: my-github-user
-      publish-nuget-org: false   # publishing happens in the publish job
+      publish-github-packages: false   # build only
+      publish-nuget-org: false         # publishing happens in the publish job
 
   publish:
     needs: build
@@ -547,12 +550,15 @@ jobs:
     steps:
       - uses: bjornbouetsmith/shared-pipelines/.github/actions/publish-nuget@v1.6.1
         with:
-          artifact-name: nuget-packages
+          artifact-name: ${{ needs.build.outputs.packages_artifact }}
           user: my-nuget-account
 ```
 
-The artifact name must match the build job's `artifact-name` (default
-`nuget-packages`), and `upload-packages-artifact` must be `true` (the default).
+The build job needs no `packages: write` and no secrets in this mode. The
+artifact name comes from the workflow's `packages_artifact` output, so it cannot
+drift from `artifact-name`; `upload-packages-artifact` must be `true` (the
+default) for the output to be set.
+
 The nuget.org Trusted Publishing policy stays pointed at **your** repository and
 workflow file — never at `shared-pipelines`. The `publish` job needs
 `contents: write` because it also creates the GitHub release; add
@@ -640,7 +646,7 @@ The policy for the composite-action pattern is:
 | `allowed-actors` | string | `''` | Comma separated allow-list of `github.triggering_actor`. Empty = no check. |
 | `nuget-feed-owner` | string | `''` | GitHub Packages owner added as the `github` source. Empty = do not add the source; publishing then needs a `github` source in `nuget.config`. |
 | `publish-github-packages` | boolean | `true` | Push to GitHub Packages. |
-| `publish-nuget-org` | boolean | `false` | Push to nuget.org. |
+| `publish-nuget-org` | boolean | `false` | Push to nuget.org. With `publish-github-packages: false` this yields a build-only run that just uploads the packages artifact. |
 | `nuget-org-user` | string | `''` | nuget.org profile, required for OIDC. Not needed when `nuget-org-api-key` is set. |
 | `nuget-org-source` | string | `'https://api.nuget.org/v3/index.json'` | nuget.org feed. |
 | `push-args` | string | `'--skip-duplicate'` | Extra `dotnet nuget push` arguments. |
@@ -657,6 +663,7 @@ The policy for the composite-action pattern is:
 | Output | Description |
 |---|---|
 | `packages_path` | Directory containing the packed `.nupkg` files. |
+| `packages_artifact` | Name of the uploaded packages artifact (`artifact-name`), for a downstream publish job. Empty when `upload-packages-artifact` is false. |
 
 ### Permissions
 
@@ -667,6 +674,9 @@ Grant these in the calling build job:
 | `contents: read` | checking out the repository |
 | `packages: write` | `publish-github-packages` |
 | `id-token: write` | `publish-nuget-org` with OIDC (not needed when using `nuget-org-api-key`) |
+
+A build-only call (`publish-github-packages: false`, `publish-nuget-org: false`)
+needs only `contents: read`.
 
 Cross-repository OIDC publishing should use the
 [`publish-nuget` composite action](#publish-nuget-action) in a caller job with
@@ -698,11 +708,11 @@ jobs:
   build:
     permissions:
       contents: read
-      packages: write
     uses: bjornbouetsmith/shared-pipelines/.github/workflows/release-nuget.yml@v1.6.1
     with:
       solution: Source/MyApp.slnx
       allowed-actors: my-github-user
+      publish-github-packages: false   # build only
       publish-nuget-org: false
 
   publish:
@@ -714,7 +724,7 @@ jobs:
     steps:
       - uses: bjornbouetsmith/shared-pipelines/.github/actions/publish-nuget@v1.6.1
         with:
-          artifact-name: nuget-packages
+          artifact-name: ${{ needs.build.outputs.packages_artifact }}
           user: my-nuget-account
 ```
 

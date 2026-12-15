@@ -17,6 +17,12 @@
 # pushes the packages to the "github" NuGet source, which setup-dotnet adds for
 # nuget-feed-owner. Leave nuget-feed-owner empty to skip that step and rely on a
 # nuget.config that already defines a source named "github".
+#
+# Build-only mode: set both publish-github-packages and publish-nuget-org to
+# false. The run then restores, builds, tests, packs and uploads the .nupkg
+# files as an artifact, and skips every publish step. Use the packages_artifact
+# output together with actions/download-artifact or the publish-nuget composite
+# action to publish from a separate job in the caller's repository.
 # nuget.org publishing is opt-in. Because nuget.org validates the workflow file
 # that requests the OIDC token, publishing to nuget.org from another repository
 # should use the public publish-nuget composite action in a caller job:
@@ -125,11 +131,17 @@ on:
         type: string
         default: ''
       publish-github-packages:
-        description: 'Push the packed .nupkg files to GitHub Packages.'
+        description: >-
+          Push the packed .nupkg files to GitHub Packages. Set this and
+          publish-nuget-org to false to build and upload the packages artifact
+          without publishing.
         type: boolean
         default: true
       publish-nuget-org:
-        description: 'Push the packed .nupkg files to nuget.org.'
+        description: >-
+          Push the packed .nupkg files to nuget.org. Set this and
+          publish-github-packages to false to build and upload the packages
+          artifact without publishing.
         type: boolean
         default: false
       nuget-org-user:
@@ -157,6 +169,11 @@ on:
       packages_path:
         description: 'Directory containing the packed .nupkg files.'
         value: ${{ jobs.release.outputs.packages_path }}
+      packages_artifact:
+        description: >-
+          Name of the uploaded packages artifact, for a publish job that
+          downloads it. Empty when upload-packages-artifact is false.
+        value: ${{ jobs.release.outputs.packages_artifact }}
 
 # No `permissions:` block on purpose. A called workflow can only reduce the
 # caller's GITHUB_TOKEN permissions, and asking for a scope the caller did not
@@ -172,6 +189,7 @@ jobs:
     timeout-minutes: ${{ inputs.timeout-minutes }}
     outputs:
       packages_path: ${{ steps.pack.outputs.packages_path }}
+      packages_artifact: ${{ steps.pack.outputs.packages_artifact }}
     env:
       PACKAGES_DIR: ${{ inputs.packages-directory }}
       NUGET_ORG_API_KEY: ${{ secrets.nuget-org-api-key }}
@@ -204,17 +222,17 @@ jobs:
       - name: Validate inputs
         env:
           PUBLISH_NUGET_ORG: ${{ inputs.publish-nuget-org }}
-          NUGET_ORG_USER: ${{ inputs.nuget-org-user }}
           PUBLISH_GITHUB_PACKAGES: ${{ inputs.publish-github-packages }}
+          UPLOAD_PACKAGES: ${{ inputs.upload-packages-artifact }}
+          NUGET_ORG_USER: ${{ inputs.nuget-org-user }}
         run: |
           set -euo pipefail
-          if [[ "$PUBLISH_NUGET_ORG" != "true" && "$PUBLISH_GITHUB_PACKAGES" != "true" ]]; then
-            echo "::error title=Nothing to publish::Both publish-github-packages and publish-nuget-org are false."
-            exit 1
-          fi
           if [[ "$PUBLISH_NUGET_ORG" == "true" && -z "$NUGET_ORG_USER" && -z "$NUGET_ORG_API_KEY" ]]; then
             echo "::error title=nuget.org credentials missing::Set the 'nuget-org-user' input (for OIDC) or the 'nuget-org-api-key' secret."
             exit 1
+          fi
+          if [[ "$PUBLISH_NUGET_ORG" != "true" && "$PUBLISH_GITHUB_PACKAGES" != "true" && "$UPLOAD_PACKAGES" != "true" ]]; then
+            echo "::notice title=Build only::Both publish flags and upload-packages-artifact are false, so this run only restores, builds and tests."
           fi
 
       - name: Set up .NET and NuGet
@@ -259,6 +277,8 @@ jobs:
           TARGET: ${{ steps.restore.outputs.target }}
           CONFIGURATION: ${{ inputs.configuration }}
           ARGS: ${{ inputs.pack-args }}
+          ARTIFACT_NAME: ${{ inputs.artifact-name }}
+          UPLOAD_PACKAGES: ${{ inputs.upload-packages-artifact }}
         run: |
           set -euo pipefail
           args=()
@@ -278,6 +298,11 @@ jobs:
           echo "Packed ${#packages[@]} package(s):"
           printf '  %s\n' "${packages[@]##*/}"
           echo "packages_path=$PACKAGES_DIR" >> "$GITHUB_OUTPUT"
+          # Emitted here rather than in the upload step because that step is
+          # conditional on upload-packages-artifact.
+          if [[ "$UPLOAD_PACKAGES" == "true" ]]; then
+            echo "packages_artifact=$ARTIFACT_NAME" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload packages
         if: ${{ inputs.upload-packages-artifact && success() }}

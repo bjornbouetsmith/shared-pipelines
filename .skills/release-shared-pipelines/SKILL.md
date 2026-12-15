@@ -77,7 +77,7 @@ Skip this step when the action-update PR is already merged.
    ```
 
 4. Run `python3 tests/validate-workflows.py`.
-5. Open a PR, wait for all four CI jobs to pass, and merge it. Do not tag the
+5. Open a PR, wait for all five CI jobs to pass, and merge it. Do not tag the
    action-update PR as a release.
 6. Continue with Step 2.
 
@@ -179,14 +179,17 @@ gh run watch <run-id> --exit-status
 gh run view <run-id> --json status,conclusion,jobs
 ```
 
-Expect these four jobs to pass:
+Expect these five jobs to pass:
 
 - `Lint and validate`
 - `Composite actions`
 - `Reusable dotnet-ci-build workflow / Restore, build and test`
 - `Reusable dotnet-docker-ci-build workflow / Restore, build and test with Docker Compose`
+- `Reusable release-nuget workflow (build only)` and `Verify release-nuget artifact`
 
-The two reusable-workflow jobs are the proof that `@vNEW` resolves.
+The reusable-workflow jobs are the proof that `@vNEW` resolves. The
+release-nuget pair also exercises the build-only mode (`publish-github-packages:
+false`, `publish-nuget-org: false`).
 
 ## Step 6 - report
 

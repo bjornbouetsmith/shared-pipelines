@@ -91,7 +91,7 @@ When the skill starts before the action-update PR exists:
 2. Resolve each latest release tag to its peeled commit SHA.
 3. Replace the ref with the SHA and a `# vX.Y.Z` comment.
 4. Run `python3 tests/validate-workflows.py`.
-5. Open a PR and wait for all four CI jobs to pass.
+5. Open a PR and wait for all five CI jobs to pass.
 6. Merge it, then run the release fast path above.
 
 Do not tag the action-update PR itself: the release commit must contain
@@ -104,6 +104,8 @@ exists.
 - `Composite actions`
 - `Reusable dotnet-ci-build workflow / Restore, build and test`
 - `Reusable dotnet-docker-ci-build workflow / Restore, build and test with Docker Compose`
+- `Reusable release-nuget workflow (build only)` plus `Verify release-nuget artifact`
 
-The two reusable-workflow jobs are the proof that the new internal tag
-resolves.
+The reusable-workflow jobs are the proof that the new internal tag resolves. The
+release-nuget pair also proves the build-only mode (both publish flags false)
+still packs and uploads its artifact.
