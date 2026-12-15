@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   build:
-    uses: bjornbouetsmith/shared-pipelines/.github/workflows/dotnet-ci-build.yml@v1.6.1
+    uses: bjornbouetsmith/shared-pipelines/.github/workflows/dotnet-ci-build.yml@v1.7.0
 ```
 
 That is a complete pipeline: it finds the first `*.slnx` or `*.sln` in the
@@ -39,7 +39,7 @@ repository root, installs the .NET 10 SDK, restores, builds and tests it.
 
 | Reference | Behaviour |
 |---|---|
-| `@v1.6.1` | Exact release — **recommended**. Nothing changes under your feet. |
+| `@v1.7.0` | Exact release — **recommended**. Nothing changes under your feet. |
 | `@<sha>` | Fully immutable, best for audited environments. |
 | `@main` | Bleeding edge, every commit here lands in every consumer immediately. Not recommended. |
 
@@ -53,6 +53,7 @@ so a single release pins the workflows and the actions they use together.
 
 | Release | Highlights |
 |---|---|
+| `v1.7.0` | release-nuget: build-only mode when both publish flags are false; new `packages_artifact` output |
 | `v1.6.1` | release-nuget: `nuget-feed-owner` passed through unchanged so callers can leave it empty |
 | `v1.6.0` | `publish-nuget` creates a GitHub release with generated notes and the published packages; new `create-release` action |
 | `v1.5.0` | Tests run with `Microsoft.Testing.Platform` and `Microsoft.Testing.Extensions.CodeCoverage`; new `coverage-format` input and MTP migration guide |
@@ -283,7 +284,7 @@ jobs:
     permissions:
       contents: read
       packages: read
-    uses: bjornbouetsmith/shared-pipelines/.github/workflows/dotnet-ci-build.yml@v1.6.1
+    uses: bjornbouetsmith/shared-pipelines/.github/workflows/dotnet-ci-build.yml@v1.7.0
     with:
       solution: Source/MyApp.slnx
       nuget-feed-owner: my-github-user
@@ -358,7 +359,7 @@ jobs:
       contents: read
       packages: read
       statuses: write            # only for the commit status options
-    uses: bjornbouetsmith/shared-pipelines/.github/workflows/dotnet-ci-build.yml@v1.6.1
+    uses: bjornbouetsmith/shared-pipelines/.github/workflows/dotnet-ci-build.yml@v1.7.0
     with:
       solution: Source/MyApp.slnx
       sonar: true
@@ -424,7 +425,7 @@ jobs:
     permissions:
       contents: read
       packages: read
-    uses: bjornbouetsmith/shared-pipelines/.github/workflows/dotnet-docker-ci-build.yml@v1.6.1
+    uses: bjornbouetsmith/shared-pipelines/.github/workflows/dotnet-docker-ci-build.yml@v1.7.0
     with:
       working-directory: Source
       solution: ETCDConfiguration.sln
@@ -534,7 +535,7 @@ jobs:
   build:
     permissions:
       contents: read
-    uses: bjornbouetsmith/shared-pipelines/.github/workflows/release-nuget.yml@v1.6.1
+    uses: bjornbouetsmith/shared-pipelines/.github/workflows/release-nuget.yml@v1.7.0
     with:
       solution: Source/MyApp.slnx
       allowed-actors: my-github-user
@@ -548,7 +549,7 @@ jobs:
       contents: write            # create the GitHub release
       id-token: write            # OIDC token for NuGet/login
     steps:
-      - uses: bjornbouetsmith/shared-pipelines/.github/actions/publish-nuget@v1.6.1
+      - uses: bjornbouetsmith/shared-pipelines/.github/actions/publish-nuget@v1.7.0
         with:
           artifact-name: ${{ needs.build.outputs.packages_artifact }}
           user: my-nuget-account
@@ -592,7 +593,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: bjornbouetsmith/shared-pipelines/.github/workflows/release-nuget.yml@v1.6.1
+    uses: bjornbouetsmith/shared-pipelines/.github/workflows/release-nuget.yml@v1.7.0
     with:
       solution: Source/MyApp.slnx
       allowed-actors: my-github-user
@@ -708,7 +709,7 @@ jobs:
   build:
     permissions:
       contents: read
-    uses: bjornbouetsmith/shared-pipelines/.github/workflows/release-nuget.yml@v1.6.1
+    uses: bjornbouetsmith/shared-pipelines/.github/workflows/release-nuget.yml@v1.7.0
     with:
       solution: Source/MyApp.slnx
       allowed-actors: my-github-user
@@ -722,7 +723,7 @@ jobs:
       contents: write   # create the GitHub release
       id-token: write   # required for NuGet/login
     steps:
-      - uses: bjornbouetsmith/shared-pipelines/.github/actions/publish-nuget@v1.6.1
+      - uses: bjornbouetsmith/shared-pipelines/.github/actions/publish-nuget@v1.7.0
         with:
           artifact-name: ${{ needs.build.outputs.packages_artifact }}
           user: my-nuget-account
@@ -815,7 +816,7 @@ creates a GitHub release for a tag and is called by `publish-nuget`. Use it on
 its own when you attach other artifacts to a release:
 
 ```yaml
-- uses: bjornbouetsmith/shared-pipelines/.github/actions/create-release@v1.6.1
+- uses: bjornbouetsmith/shared-pipelines/.github/actions/create-release@v1.7.0
   with:
     tag-name: v1.5.0
     files: |
@@ -896,7 +897,7 @@ permissions:
 
 jobs:
   release:
-    uses: bjornbouetsmith/shared-pipelines/.github/workflows/increment-version.yml@v1.6.1
+    uses: bjornbouetsmith/shared-pipelines/.github/workflows/increment-version.yml@v1.7.0
     with:
       version-part: ${{ inputs.version_part || 'patch' }}
     secrets: inherit
