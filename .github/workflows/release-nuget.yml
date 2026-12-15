@@ -14,7 +14,9 @@
 #         publish-nuget-org: false
 #
 # By default the workflow packs every packable project in the solution and
-# pushes the packages to GitHub Packages of github.repository_owner.
+# pushes the packages to the "github" NuGet source, which setup-dotnet adds for
+# nuget-feed-owner. Leave nuget-feed-owner empty to skip that step and rely on a
+# nuget.config that already defines a source named "github".
 # nuget.org publishing is opt-in. Because nuget.org validates the workflow file
 # that requests the OIDC token, publishing to nuget.org from another repository
 # should use the public publish-nuget composite action in a caller job:
@@ -117,9 +119,9 @@ on:
         default: ''
       nuget-feed-owner:
         description: >-
-          Owner of the GitHub Packages feed to push to
+          Owner of the GitHub Packages feed added as the "github" NuGet source
           (https://nuget.pkg.github.com/<owner>/index.json).
-          Empty = github.repository_owner.
+          Empty = do not add the source; define it in nuget.config instead.
         type: string
         default: ''
       publish-github-packages:
@@ -221,7 +223,7 @@ jobs:
           dotnet-version: ${{ inputs.dotnet-version }}
           global-json-file: ${{ inputs.global-json-file }}
           cache: ${{ inputs.cache }}
-          nuget-feed-owner: ${{ inputs.nuget-feed-owner || github.repository_owner }}
+          nuget-feed-owner: ${{ inputs.nuget-feed-owner }}
           nuget-token: ${{ secrets.nuget-token }}
 
       - name: Restore dependencies

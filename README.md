@@ -637,7 +637,7 @@ The policy for the composite-action pattern is:
 | `upload-packages-artifact` | boolean | `true` | Upload the `.nupkg` files as an artifact. |
 | `artifact-name` | string | `'nuget-packages'` | Artifact name. |
 | `allowed-actors` | string | `''` | Comma separated allow-list of `github.triggering_actor`. Empty = no check. |
-| `nuget-feed-owner` | string | `''` | GitHub Packages owner. Empty = `github.repository_owner`. |
+| `nuget-feed-owner` | string | `''` | GitHub Packages owner added as the `github` source. Empty = do not add the source; publishing then needs a `github` source in `nuget.config`. |
 | `publish-github-packages` | boolean | `true` | Push to GitHub Packages. |
 | `publish-nuget-org` | boolean | `false` | Push to nuget.org. |
 | `nuget-org-user` | string | `''` | nuget.org profile, required for OIDC. Not needed when `nuget-org-api-key` is set. |
